@@ -1,0 +1,486 @@
+{
+	"info": {
+		"_postman_id": "credit-service-api",
+		"name": "Credit Service API",
+		"description": "Postman collection for testing the Darient Credit Service API.\n\nRun requests in order: Create Client → Create Bank → Create Credit → remaining endpoints.\nThe Create requests auto-capture IDs into collection variables for chaining.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8080",
+			"type": "string"
+		},
+		{
+			"key": "client_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "bank_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "credit_id",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "System",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/health",
+							"host": ["{{base_url}}"],
+							"path": ["health"]
+						},
+						"description": "Returns the health status of the service including database and Redis connectivity."
+					},
+					"response": []
+				},
+				{
+					"name": "Prometheus Metrics",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/metrics",
+							"host": ["{{base_url}}"],
+							"path": ["metrics"]
+						},
+						"description": "Returns Prometheus metrics for monitoring."
+					},
+					"response": []
+				}
+			],
+			"description": "System endpoints (no rate limiting)."
+		},
+		{
+			"name": "Clients",
+			"item": [
+				{
+					"name": "Create Client",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.id) {",
+									"        pm.collectionVariables.set('client_id', jsonData.data.id);",
+									"        console.log('Saved client_id: ' + jsonData.data.id);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"full_name\": \"John Doe\",\n\t\"email\": \"john@example.com\",\n\t\"birth_date\": \"1990-05-15\",\n\t\"country\": \"Mexico\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/clients",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "clients"]
+						},
+						"description": "Creates a new client. Client must be at least 18 years old. Email must be unique.\n\nAuto-saves the created client ID into the `client_id` collection variable."
+					},
+					"response": []
+				},
+				{
+					"name": "List Clients",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/clients?limit=20&offset=0",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "clients"],
+							"query": [
+								{
+									"key": "limit",
+									"value": "20",
+									"description": "Number of items per page (1-100, default 20)"
+								},
+								{
+									"key": "offset",
+									"value": "0",
+									"description": "Number of items to skip (default 0)"
+								}
+							]
+						},
+						"description": "Returns a paginated list of all clients."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Client by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/clients/{{client_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "clients", "{{client_id}}"]
+						},
+						"description": "Returns a single client by UUID. Uses the `client_id` variable captured from Create Client."
+					},
+					"response": []
+				},
+				{
+					"name": "Update Client",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"full_name\": \"John Doe Updated\",\n\t\"email\": \"john.updated@example.com\",\n\t\"birth_date\": \"1990-05-15\",\n\t\"country\": \"Colombia\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/clients/{{client_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "clients", "{{client_id}}"]
+						},
+						"description": "Updates an existing client. All fields are required. Uses the `client_id` variable."
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Client",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/clients/{{client_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "clients", "{{client_id}}"]
+						},
+						"description": "Deletes a client by UUID. Returns 204 No Content on success. Uses the `client_id` variable.\n\nWARNING: Run this last since it removes the client used by credit requests."
+					},
+					"response": []
+				}
+			],
+			"description": "CRUD operations for clients.\n\nValidation rules:\n- full_name: required\n- email: required, valid email format, unique\n- birth_date: required, YYYY-MM-DD, must be 18+\n- country: required"
+		},
+		{
+			"name": "Banks",
+			"item": [
+				{
+					"name": "Create Bank",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.id) {",
+									"        pm.collectionVariables.set('bank_id', jsonData.data.id);",
+									"        console.log('Saved bank_id: ' + jsonData.data.id);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"name\": \"Banco Nacional\",\n\t\"type\": \"GOVERNMENT\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/banks",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "banks"]
+						},
+						"description": "Creates a new bank.\n\nType must be one of: PRIVATE, GOVERNMENT.\n\nAuto-saves the created bank ID into the `bank_id` collection variable."
+					},
+					"response": []
+				},
+				{
+					"name": "List Banks",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/banks?limit=20&offset=0",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "banks"],
+							"query": [
+								{
+									"key": "limit",
+									"value": "20",
+									"description": "Number of items per page (1-100, default 20)"
+								},
+								{
+									"key": "offset",
+									"value": "0",
+									"description": "Number of items to skip (default 0)"
+								}
+							]
+						},
+						"description": "Returns a paginated list of all banks."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Bank by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/banks/{{bank_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "banks", "{{bank_id}}"]
+						},
+						"description": "Returns a single bank by UUID. Uses the `bank_id` variable captured from Create Bank."
+					},
+					"response": []
+				}
+			],
+			"description": "Operations for banks.\n\nBank types: PRIVATE, GOVERNMENT"
+		},
+		{
+			"name": "Credits",
+			"item": [
+				{
+					"name": "Create Credit",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.data && jsonData.data.id) {",
+									"        pm.collectionVariables.set('credit_id', jsonData.data.id);",
+									"        console.log('Saved credit_id: ' + jsonData.data.id);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"client_id\": \"{{client_id}}\",\n\t\"bank_id\": \"{{bank_id}}\",\n\t\"min_payment\": 500.00,\n\t\"max_payment\": 5000.00,\n\t\"term_months\": 24,\n\t\"credit_type\": \"AUTO\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/credits",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "credits"]
+						},
+						"description": "Creates a new credit application.\n\nRequires valid client_id and bank_id (create them first).\nmin_payment must be <= max_payment, both > 0.\nterm_months must be > 0.\ncredit_type: AUTO, MORTGAGE, or COMMERCIAL.\n\nAuto-saves the created credit ID into the `credit_id` collection variable."
+					},
+					"response": []
+				},
+				{
+					"name": "List Credits",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/credits?limit=20&offset=0",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "credits"],
+							"query": [
+								{
+									"key": "limit",
+									"value": "20",
+									"description": "Number of items per page (1-100, default 20)"
+								},
+								{
+									"key": "offset",
+									"value": "0",
+									"description": "Number of items to skip (default 0)"
+								}
+							]
+						},
+						"description": "Returns a paginated list of all credits."
+					},
+					"response": []
+				},
+				{
+					"name": "List Credits by Client",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/credits?client_id={{client_id}}&limit=20&offset=0",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "credits"],
+							"query": [
+								{
+									"key": "client_id",
+									"value": "{{client_id}}",
+									"description": "Filter credits by client UUID"
+								},
+								{
+									"key": "limit",
+									"value": "20",
+									"description": "Number of items per page (1-100, default 20)"
+								},
+								{
+									"key": "offset",
+									"value": "0",
+									"description": "Number of items to skip (default 0)"
+								}
+							]
+						},
+						"description": "Returns credits filtered by a specific client ID."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Credit by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/credits/{{credit_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "credits", "{{credit_id}}"]
+						},
+						"description": "Returns a single credit by UUID. Uses the `credit_id` variable captured from Create Credit."
+					},
+					"response": []
+				},
+				{
+					"name": "Update Credit Status",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"status\": \"APPROVED\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/credits/{{credit_id}}/status",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "credits", "{{credit_id}}", "status"]
+						},
+						"description": "Updates the status of a credit.\n\nValid transitions: PENDING → APPROVED or PENDING → REJECTED.\nOnce approved/rejected, no further transitions allowed."
+					},
+					"response": []
+				},
+				{
+					"name": "Batch Process Credits",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/credits/batch-process",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "credits", "batch-process"]
+						},
+						"description": "Fetches all credits with PENDING status and processes them concurrently.\n\nNo request body required. Returns counts of processed, failed, and skipped credits."
+					},
+					"response": []
+				}
+			],
+			"description": "Operations for credit applications.\n\nCredit types: AUTO, MORTGAGE, COMMERCIAL\nCredit statuses: PENDING → APPROVED | REJECTED"
+		},
+		{
+			"name": "Decision & Reports",
+			"item": [
+				{
+					"name": "Evaluate Credit",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"credit_type\": \"MORTGAGE\",\n\t\"amount\": 500000,\n\t\"term_months\": 120\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/credits/evaluate",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "credits", "evaluate"]
+						},
+						"description": "Evaluates a credit application against the decision engine rules.\n\nReturns a recommended bank, confidence score, matching reasons, and number of rules matched.\n\ncredit_type: AUTO, MORTGAGE, or COMMERCIAL\namount: total credit amount\nterm_months: loan duration in months"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Bank Allocations",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/banks/allocation",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "banks", "allocation"]
+						},
+						"description": "Returns the daily capacity allocation for all banks.\n\nEach bank has a default capacity of 100 credits per day.\nShows used, remaining, and total capacity for each bank.\nAllocations reset automatically every 24 hours."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Report Summary",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/reports/summary",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "reports", "summary"]
+						},
+						"description": "Returns aggregated metrics from the event reporting pipeline.\n\nIncludes: total credits, credits by type, approval/rejection counts,\napproval rate, and average term months.\n\nData is populated as domain events (CreditCreated, CreditApproved, CreditRejected)\nare consumed from the Redis Stream."
+					},
+					"response": []
+				}
+			],
+			"description": "Block D — Decision engine, monetization allocation, and reporting pipeline.\n\nThese endpoints provide credit evaluation, bank capacity tracking, and aggregated metrics."
+		}
+	]
+}

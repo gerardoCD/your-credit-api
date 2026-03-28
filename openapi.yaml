@@ -1,0 +1,994 @@
+openapi: 3.0.3
+info:
+  title: Credit Service API
+  description: |
+    Microservice for managing clients, banks, and credit applications.
+    Provides CRUD operations, credit status workflow management, and batch processing capabilities.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+tags:
+  - name: System
+    description: Health and observability endpoints
+  - name: Clients
+    description: Client management
+  - name: Banks
+    description: Bank management
+  - name: Credits
+    description: Credit application management
+  - name: Decision
+    description: Credit decision engine and monetization
+  - name: Reports
+    description: Reporting pipeline and event aggregation
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      description: Returns the health status of the service and its dependencies (PostgreSQL, Redis).
+      operationId: healthCheck
+      responses:
+        "200":
+          description: All dependencies healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                db: ok
+                redis: ok
+        "503":
+          description: One or more dependencies unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: degraded
+                db: ok
+                redis: unhealthy
+
+  /metrics:
+    get:
+      tags: [System]
+      summary: Prometheus metrics
+      description: Exposes Prometheus metrics for HTTP requests and credit operations.
+      operationId: getMetrics
+      responses:
+        "200":
+          description: Prometheus metrics in text exposition format
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /api/v1/clients:
+    post:
+      tags: [Clients]
+      summary: Create a client
+      operationId: createClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClientRequest"
+      responses:
+        "201":
+          description: Client created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    get:
+      tags: [Clients]
+      summary: List clients
+      operationId: listClients
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated list of clients
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientListResponse"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/clients/{id}:
+    get:
+      tags: [Clients]
+      summary: Get a client by ID
+      operationId: getClientByID
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      responses:
+        "200":
+          description: Client found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    put:
+      tags: [Clients]
+      summary: Update a client
+      operationId: updateClient
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClientRequest"
+      responses:
+        "200":
+          description: Client updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    delete:
+      tags: [Clients]
+      summary: Delete a client
+      operationId: deleteClient
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      responses:
+        "204":
+          description: Client deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/banks:
+    post:
+      tags: [Banks]
+      summary: Create a bank
+      operationId: createBank
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBankRequest"
+      responses:
+        "201":
+          description: Bank created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    get:
+      tags: [Banks]
+      summary: List banks
+      operationId: listBanks
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Paginated list of banks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankListResponse"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/banks/{id}:
+    get:
+      tags: [Banks]
+      summary: Get a bank by ID
+      operationId: getBankByID
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      responses:
+        "200":
+          description: Bank found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/credits:
+    post:
+      tags: [Credits]
+      summary: Create a credit application
+      operationId: createCredit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCreditRequest"
+      responses:
+        "201":
+          description: Credit created with PENDING status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    get:
+      tags: [Credits]
+      summary: List credits
+      description: Returns a paginated list of credits. Optionally filter by client ID.
+      operationId: listCredits
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - name: client_id
+          in: query
+          description: Filter credits by client ID
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Paginated list of credits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditListResponse"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/credits/{id}:
+    get:
+      tags: [Credits]
+      summary: Get a credit by ID
+      operationId: getCreditByID
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      responses:
+        "200":
+          description: Credit found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/credits/{id}/status:
+    patch:
+      tags: [Credits]
+      summary: Update credit status
+      description: |
+        Transitions a credit's status. Only allowed transitions:
+        - `PENDING` -> `APPROVED`
+        - `PENDING` -> `REJECTED`
+
+        Uses a distributed lock to prevent concurrent status updates on the same credit.
+      operationId: updateCreditStatus
+      parameters:
+        - $ref: "#/components/parameters/ResourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCreditStatusRequest"
+      responses:
+        "200":
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditStatusResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/credits/batch-process:
+    post:
+      tags: [Credits]
+      summary: Batch process all pending credit applications
+      description: |
+        Fetches all credits with PENDING status and processes them concurrently
+        (up to 5 workers). No request body is required.
+        Credits with an eligibility score >= 0.6 are approved; otherwise rejected.
+      operationId: batchProcessCredits
+      responses:
+        "200":
+          description: Batch processing result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchProcessResponse"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/credits/evaluate:
+    post:
+      tags: [Decision]
+      summary: Evaluate a credit application
+      description: |
+        Runs a credit application through the decision engine to recommend the best bank.
+        Matches configurable rules by credit type and amount range, selects a preferred bank type,
+        and falls back to the first available bank if no preferred match exists.
+      operationId: evaluateCredit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluateRequest"
+      responses:
+        "200":
+          description: Decision result with recommended bank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionResultResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/banks/allocation:
+    get:
+      tags: [Decision]
+      summary: Get bank allocation status
+      description: |
+        Returns the daily capacity allocation for all banks.
+        Each bank has a default daily capacity tracked via Redis.
+        The allocation resets automatically every 24 hours.
+      operationId: getBankAllocations
+      responses:
+        "200":
+          description: List of bank allocations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAllocationListResponse"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/reports/summary:
+    get:
+      tags: [Reports]
+      summary: Get reporting summary
+      description: |
+        Returns aggregated metrics from domain events processed by the reporting pipeline.
+        Includes total credits, credits by type, approval/rejection counts, approval rate,
+        and average term months.
+      operationId: getReportSummary
+      responses:
+        "200":
+          description: Aggregated report summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummaryResponse"
+        "429":
+          $ref: "#/components/responses/RateLimitExceeded"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  parameters:
+    ResourceID:
+      name: id
+      in: path
+      required: true
+      description: Resource UUID
+      schema:
+        type: string
+        format: uuid
+
+    Limit:
+      name: limit
+      in: query
+      description: Maximum number of items to return
+      required: false
+      schema:
+        type: integer
+        default: 20
+        minimum: 1
+        maximum: 100
+
+    Offset:
+      name: offset
+      in: query
+      description: Number of items to skip
+      required: false
+      schema:
+        type: integer
+        default: 0
+        minimum: 0
+
+  schemas:
+    # ---------- Health ----------
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        db:
+          type: string
+          enum: [ok, unhealthy]
+        redis:
+          type: string
+          enum: [ok, unhealthy]
+
+    # ---------- Pagination ----------
+    PaginationMeta:
+      type: object
+      properties:
+        limit:
+          type: integer
+          example: 20
+        offset:
+          type: integer
+          example: 0
+        total:
+          type: integer
+          example: 42
+
+    # ---------- Client ----------
+    CreateClientRequest:
+      type: object
+      required: [full_name, email, birth_date, country]
+      properties:
+        full_name:
+          type: string
+          example: John Doe
+        email:
+          type: string
+          format: email
+          example: john@example.com
+        birth_date:
+          type: string
+          format: date
+          description: "Format: YYYY-MM-DD. Client must be at least 18 years old."
+          example: "1990-05-15"
+        country:
+          type: string
+          example: Mexico
+
+    Client:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+          format: email
+        birth_date:
+          type: string
+          format: date-time
+        country:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    ClientResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: "#/components/schemas/Client"
+
+    ClientListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Client"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    # ---------- Bank ----------
+    CreateBankRequest:
+      type: object
+      required: [name, type]
+      properties:
+        name:
+          type: string
+          example: Banco Nacional
+        type:
+          $ref: "#/components/schemas/BankType"
+
+    BankType:
+      type: string
+      enum: [PRIVATE, GOVERNMENT]
+
+    Bank:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/BankType"
+
+    BankResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: "#/components/schemas/Bank"
+
+    BankListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bank"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    # ---------- Credit ----------
+    CreditType:
+      type: string
+      enum: [AUTO, MORTGAGE, COMMERCIAL]
+
+    CreditStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+
+    CreateCreditRequest:
+      type: object
+      required: [client_id, bank_id, min_payment, max_payment, term_months, credit_type]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        bank_id:
+          type: string
+          format: uuid
+        min_payment:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          example: 1500.00
+        max_payment:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          description: Must be >= min_payment
+          example: 5000.00
+        term_months:
+          type: integer
+          minimum: 1
+          example: 24
+        credit_type:
+          $ref: "#/components/schemas/CreditType"
+
+    Credit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        bank_id:
+          type: string
+          format: uuid
+        min_payment:
+          type: number
+          format: double
+        max_payment:
+          type: number
+          format: double
+        term_months:
+          type: integer
+        credit_type:
+          $ref: "#/components/schemas/CreditType"
+        status:
+          $ref: "#/components/schemas/CreditStatus"
+        created_at:
+          type: string
+          format: date-time
+
+    CreditResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: "#/components/schemas/Credit"
+
+    CreditListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Credit"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    UpdateCreditStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/CreditStatus"
+
+    CreditStatusResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              $ref: "#/components/schemas/CreditStatus"
+
+    # ---------- Batch ----------
+    BatchProcessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            processed:
+              type: integer
+              description: Number of credits successfully processed
+              example: 3
+            failed:
+              type: integer
+              description: Number of credits that failed processing
+              example: 1
+            skipped:
+              type: integer
+              description: Number of non-PENDING credits skipped
+              example: 0
+            errors:
+              type: array
+              items:
+                type: string
+              description: Error messages from failed processing
+
+    # ---------- Decision Engine ----------
+    EvaluateRequest:
+      type: object
+      required: [credit_type, amount, term_months]
+      properties:
+        credit_type:
+          $ref: "#/components/schemas/CreditType"
+        amount:
+          type: number
+          format: double
+          description: Total credit amount
+          example: 500000
+        term_months:
+          type: integer
+          minimum: 1
+          example: 120
+
+    DecisionResult:
+      type: object
+      properties:
+        recommended_bank:
+          $ref: "#/components/schemas/Bank"
+        score:
+          type: number
+          format: double
+          description: Decision confidence score (0.0 - 1.0)
+          example: 0.9
+        reasons:
+          type: array
+          items:
+            type: string
+          description: Explanation of the decision
+        rules_matched:
+          type: integer
+          description: Number of rules that matched
+          example: 1
+
+    DecisionResultResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: "#/components/schemas/DecisionResult"
+
+    # ---------- Monetization ----------
+    BankAllocation:
+      type: object
+      properties:
+        bank_id:
+          type: string
+          format: uuid
+        bank_name:
+          type: string
+          example: Banco Nacional
+        capacity:
+          type: integer
+          description: Daily capacity limit
+          example: 100
+        used:
+          type: integer
+          description: Number of allocations used today
+          example: 12
+        remaining:
+          type: integer
+          description: Remaining capacity for today
+          example: 88
+
+    BankAllocationListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankAllocation"
+
+    # ---------- Reports ----------
+    ReportSummary:
+      type: object
+      properties:
+        total_credits:
+          type: integer
+          example: 150
+        credits_by_type:
+          type: object
+          additionalProperties:
+            type: integer
+          example:
+            AUTO: 80
+            MORTGAGE: 50
+            COMMERCIAL: 20
+        approval_count:
+          type: integer
+          example: 100
+        rejection_count:
+          type: integer
+          example: 30
+        approval_rate:
+          type: number
+          format: double
+          description: Ratio of approvals to total decisions (0.0 - 1.0)
+          example: 0.769
+        total_term_months:
+          type: integer
+          example: 3600
+        avg_term_months:
+          type: number
+          format: double
+          example: 24.0
+
+    ReportSummaryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: "#/components/schemas/ReportSummary"
+
+    # ---------- Errors ----------
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            fields:
+              type: object
+              additionalProperties:
+                type: string
+              description: Field-level validation errors (present only for VALIDATION_ERROR)
+
+  responses:
+    BadRequest:
+      description: Invalid JSON or malformed request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            success: false
+            error:
+              code: BAD_REQUEST
+              message: invalid request body
+
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            success: false
+            error:
+              code: VALIDATION_ERROR
+              message: validation failed
+              fields:
+                email: invalid email format
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            success: false
+            error:
+              code: NOT_FOUND
+              message: resource not found
+
+    Conflict:
+      description: State conflict or business rule violation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            success: false
+            error:
+              code: CONFLICT
+              message: invalid status transition
+
+    RateLimitExceeded:
+      description: Rate limit exceeded (100 req/min per IP)
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            success: false
+            error:
+              code: RATE_LIMIT_EXCEEDED
+              message: too many requests, please try again later
+
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            success: false
+            error:
+              code: INTERNAL_ERROR
+              message: internal server error
